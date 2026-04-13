@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSim: The 30-Day Masterclass</title>
+    <style>
+        :root {
+            --primary: #3b82f6; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --text: #f8fafc; --text-muted: #94a3b8; --gold: #fbbf24; --bg-glass: rgba(30, 41, 59, 0.7);
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e1b4b, #0f172a);
+            background-size: 400% 400%; animation: gradientBG 15s ease infinite;
+            color: var(--text); margin: 0; padding: 20px; min-height: 100vh;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        .container { max-width: 1100px; margin: 0 auto; }
+        
+        /* Glassmorphism */
+        .box { background: var(--bg-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 30px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+
+        /* View Switching */
+        .view-section { display: none; }
+        .view-active { display: block; animation: fadeIn 0.4s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { border-bottom: 2px solid rgba(255,255,255,0.1); padding-bottom: 10px; font-weight: 800; background: linear-gradient(to right, #3b82f6, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-top: 0; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        
+        /* Buttons */
+        .btn { padding: 15px 25px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 12px; cursor: pointer; transition: all 0.2s; text-transform: uppercase; letter-spacing: 1px; width: 100%; display: block; margin-bottom: 15px; box-sizing: border-box; }
+        .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; box-shadow: 0 4px 15px rgba(37,99,235,0.4); }
+        .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: white; box-shadow: 0 4px 15px rgba(16,185,129,0.4); }
+        .btn-outline { background: transparent; border: 2px solid var(--text-muted); color: var(--text-muted); }
+        .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+        .btn:active { transform: translateY(1px); }
+        .btn:disabled { filter: grayscale(100%); cursor: not-allowed; opacity: 0.5; }
+
+        /* Roadmap UI */
+        .week-card { background: rgba(0,0,0,0.4); padding: 25px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s; position: relative; }
+        .week-card.locked { opacity: 0.5; cursor: not-allowed; }
+        .week-card.unlocked { cursor: pointer; border-color: var(--primary); background: rgba(59,130,246,0.1); }
+        .week-card.completed { border-color: var(--success); background: rgba(16,185,129,0.05); }
+        .week-title { font-size: 1.4rem; margin: 0 0 10px 0; display: flex; justify-content: space-between; color: white; }
+
+        /* Flashcards (3D Flip) */
+        .flashcard-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; perspective: 1000px; }
+        .flashcard { background-color: transparent; height: 150px; cursor: pointer; }
+        .flashcard-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flashcard.is-flipped .flashcard-inner { transform: rotateY(180deg); }
+        .flashcard-front, .flashcard-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; border: 2px solid var(--primary); }
+        .flashcard-front { background-color: rgba(59,130,246,0.1); color: var(--primary); font-size: 1.2rem; font-weight: bold; }
+        .flashcard-back { background-color: var(--primary); color: white; transform: rotateY(180deg); font-size: 1rem; }
+
+        /* Simulator UI */
+        .hud-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+        .hud-box { text-align: center; }
+        .hud-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold; margin-bottom: 5px; }
+        .hud-value { font-size: 2rem; font-weight: bold; }
+        .slider-group { margin-bottom: 20px; }
+        .slider-header { display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 8px; }
+        .num-input { width: 90px; padding: 8px; background: rgba(0,0,0,0.3); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; font-weight: bold; font-size: 1rem; text-align: right; }
+        .input-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; }
+        input[type=range] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+        .log-box { background: rgba(0,0,0,0.4); padding: 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        
+        /* Modal */
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(8px); }
+        .modal { background: #1e293b; padding: 35px; border-radius: 16px; max-width: 600px; width: 90%; border: 1px solid var(--primary); }
+        .quiz-btn { width: 100%; padding: 15px; text-align: left; background: rgba(255,255,255,0.05); color: white; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; margin-bottom: 10px; cursor: pointer; font-size: 1rem; transition: background 0.2s; }
+        .quiz-btn:hover { background: rgba(59,130,246,0.2); border-color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div id="view-menu" class="view-section view-active" style="max-width: 550px; margin: 80px auto; text-align: center;">
+        <h1 style="font-size: 3rem; border: none; margin-bottom: 0;">FinSim Academy</h1>
+        <p style="color: var(--text-muted); font-size: 1.2rem; margin-bottom: 40px;">Read the theory. Flip the cards. Pass the quiz. Survive the simulator.</p>
+        
+        <div class="box" style="margin-bottom: 30px;">
+            <h3 style="margin-top: 0; color: var(--success);">Simulator Capital: ₹<span id="menu-capital">10,000</span></h3>
+            <div style="background: rgba(0,0,0,0.3); border-radius: 10px; height: 15px; margin-bottom: 10px; overflow: hidden;">
+                <div id="xp-bar" style="background: var(--gold); height: 100%; width: 0%; transition: width 0.5s;"></div>
+            </div>
+            <p style="color: var(--gold); font-size: 0.95rem; font-weight: bold; margin:0;">Bootcamp Progress: Week <span id="menu-week">1</span>/4</p>
+        </div>
+
+        <button class="btn btn-primary" onclick="switchView('view-syllabus')">📚 Enter Syllabus (Theory & Quizzes)</button>
+        <button class="btn btn-success" onclick="startSimulator()">🎮 Launch Live Simulator</button>
+    </div>
+
+    <div id="view-syllabus" class="view-section">
+        <button class="btn btn-outline" style="width: auto; padding: 10px 20px; margin-bottom: 20px;" onclick="switchView('view-menu')">← Back to Menu</button>
+        <h1 style="text-align: center;">📚 30-Day Masterclass</h1>
+        <p style="text-align: center; color: var(--text-muted); margin-bottom: 40px;">Passing weekend quizzes adds ₹2,500 to your Simulator Capital.</p>
+
+        <div class="grid-2" id="syllabus-grid">
+            </div>
+    </div>
+
+    <div id="view-lesson" class="view-section" style="max-width: 800px; margin: 0 auto;">
+        <button class="btn btn-outline" style="width: auto; padding: 10px 20px; margin-bottom: 20px;" onclick="switchView('view-syllabus')">← Back to Syllabus</button>
+        
+        <div class="box">
+            <h1 id="lesson-title">Week Title</h1>
+            <div id="lesson-content" style="font-size: 1.1rem; line-height: 1.7; color: #cbd5e1; margin-bottom: 30px;"></div>
+            
+            <h3 style="color: var(--primary); border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">🧠 Memorize (Click to Flip)</h3>
+            <div class="flashcard-container" id="lesson-flashcards"></div>
+
+            <div style="margin-top: 40px;">
+                <button class="btn btn-primary" onclick="startQuiz()">📝 Take Weekend Quiz (Unlock Next Week)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-simulator" class="view-section">
+        <h1>📈 Platform Dashboard</h1>
+        
+        <div class="hud-grid">
+            <div class="box hud-box"><div class="hud-label">Total Net Worth</div><div class="hud-value" style="color: var(--success);">₹<span id="val-networth">0</span></div></div>
+            <div class="box hud-box"><div class="hud-label">Health Score</div><div class="hud-value" id="val-health">50 / 100</div></div>
+            <div class="box hud-box"><div class="hud-label">Current Month</div><div class="hud-value"><span id="val-month">1</span> / 12</div></div>
+        </div>
+
+        <div class="grid-2">
+            <div class="box">
+                <h3 style="margin-top: 0; color: var(--primary);">1. Monthly Income</h3>
+                <div class="input-wrapper" style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+                    <strong>₹</strong> <input type="number" id="in-income" class="num-input" style="border-color: var(--primary);" value="10000" min="0" step="1000">
+                </div>
+
+                <h3 style="margin-top: 0;">2. Cost of Living</h3>
+                
+                <div class="slider-group">
+                    <div class="slider-header"><span>🏠 Rent</span> <div class="input-wrapper">₹ <input type="number" id="in-rent" class="num-input" value="3000" min="0"></div></div>
+                    <input type="range" id="sl-rent" min="0" max="20000" step="100" value="3000">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-header"><span>🍔 Food</span> <div class="input-wrapper">₹ <input type="number" id="in-food" class="num-input" value="2000" min="0"></div></div>
+                    <input type="range" id="sl-food" min="0" max="15000" step="100" value="2000">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-header"><span>🎮 Ent.</span> <div class="input-wrapper">₹ <input type="number" id="in-ent" class="num-input" value="1500" min="0"></div></div>
+                    <input type="range" id="sl-ent" min="0" max="15000" step="100" value="1500">
+                </div>
+                <div class="slider-group" style="background: rgba(16, 185, 129, 0.1); padding: 15px; border-radius: 12px; border: 1px solid rgba(16, 185, 129, 0.2);">
+                    <div class="slider-header" style="color: var(--success);"><span>🏦 Savings</span> <div class="input-wrapper"><span style="color:white">₹</span> <input type="number" id="in-save" class="num-input" value="1000" min="0"></div></div>
+                    <input type="range" id="sl-save" min="0" max="20000" step="100" value="1000">
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; border-radius: 8px; font-weight: bold; display: flex; justify-content: space-between; background: rgba(255,255,255,0.05);">
+                    <span>Avail. to Invest:</span> <span id="val-avail" style="color: var(--success); font-size: 1.2rem;">₹2500</span>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 30px;">
+                <div class="box">
+                    <h3 style="margin-top: 0; color: #a855f7;">3. Investment Portfolio</h3>
+                    
+                    <div class="input-row">
+                        <div><div style="font-weight: 500;">🔒 Fixed Deposit</div><div style="font-size: 0.8rem; color: var(--text-muted);">Safe, ~6% APY</div></div>
+                        <div class="input-wrapper"><strong>₹</strong> <input type="number" id="in-fd" class="num-input" value="0" min="0"></div>
+                    </div>
+                    <div class="input-row">
+                        <div><div style="font-weight: 500;">📊 Mutual Funds</div><div style="font-size: 0.8rem; color: var(--text-muted);">Mod Risk, Div.</div></div>
+                        <div class="input-wrapper"><strong>₹</strong> <input type="number" id="in-mf" class="num-input" value="0" min="0"></div>
+                    </div>
+                    <div class="input-row">
+                        <div><div style="font-weight: 500;">🚀 Direct Stocks</div><div style="font-size: 0.8rem; color: var(--text-muted);">High Volatility</div></div>
+                        <div class="input-wrapper"><strong>₹</strong> <input type="number" id="in-stocks" class="num-input" value="0" min="0"></div>
+                    </div>
+                    
+                    <div style="text-align: right; font-size: 0.95rem; font-weight: bold; margin-top: 15px;">Unallocated: ₹<span id="val-unallocated">2500</span></div>
+                </div>
+
+                <div class="box">
+                    <h3 style="margin-top: 0; margin-bottom: 15px;">💼 Holdings</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 1rem;">
+                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">Cash:</span> <br><strong>₹<span id="port-cash" style="color:white">0</span></strong></div>
+                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">FDs:</span> <br><strong>₹<span id="port-fd" style="color:white">0</span></strong></div>
+                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">MFs:</span> <br><strong>₹<span id="port-mf" style="color:white">0</span></strong></div>
+                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">Stocks:</span> <br><strong>₹<span id="port-stocks" style="color:white">0</span></strong></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px; margin-top: 30px;">
+            <div class="log-box">
+                <h4 style="margin: 0 0 10px 0; color: var(--primary);">Terminal</h4>
+                <ul class="log-list" id="log-container"></ul>
+            </div>
+            <div>
+                <button class="btn btn-primary" id="btn-simulate" onclick="executeMonth()">Simulate Month ⏩</button>
+                <button class="btn btn-outline" onclick="switchView('view-menu')" style="margin-top: 10px;">Exit to Menu</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="overlay" id="quiz-modal">
+    <div class="modal">
+        <h2 id="modal-title" style="color: var(--primary); margin-top: 0;">Quiz</h2>
+        <div id="modal-content" style="font-size: 1.1rem; line-height: 1.6; margin-bottom: 20px; color: #cbd5e1;">Question</div>
+        <div id="modal-actions"></div>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE (The Books Summarized) ---
+    const courseData = {
+        1: {
+            title: "Week 1: Mindset & Defense 🛡️",
+            desc: "The 50/30/20 Rule, Emergency Funds, and Wealth vs Rich.",
+            theory: `
+                <p><strong>Wealth is what you don't see.</strong><br> Being <em>rich</em> means you have current income. Being <em>wealthy</em> means you have income you haven't spent yet. Wealth gives you options and flexibility.</p>
+                <p><strong>The 50/30/20 Rule (Automation):</strong><br> Don't rely on willpower. Automate your money into three buckets: 50% for Needs (Rent, Food), 30% for Wants (Fun), and 20% for Savings/Investing.</p>
+                <p><strong>The Emergency Fund:</strong><br> Before investing, you must stockpile 3 to 6 months of living expenses in a liquid bank account. Without this, a broken laptop or medical bill will force you to sell your investments at the worst possible time.</p>
+            `,
+            cards: [
+                { f: "Rich vs. Wealthy", b: "Rich = High Income.<br>Wealth = Unspent Assets." },
+                { f: "Emergency Fund", b: "3-6 months of expenses stored in cash for safety." }
+            ],
+            quiz: [
+                { q: "What is the primary purpose of an Emergency Fund?", opts: ["To buy the dip in the stock market", "To protect against sudden job loss or bills", "To avoid paying income tax"], ans: 1 }
+            ]
+        },
+        2: {
+            title: "Week 2: The Trap 💳",
+            desc: "Good debt vs Bad debt, and the Credit Card minimum payment trap.",
+            theory: `
+                <p><strong>The Minimum Payment Trap:</strong><br> Credit cards aren't inherently evil, but they are designed to trap you. If you only pay the "Minimum Due" on your statement, you are only paying the interest. The principal remains, and compound interest starts working <em>against</em> you at massive 30-40% rates.</p>
+                <p><strong>Good Debt vs Bad Debt:</strong><br> Good debt puts money in your pocket eventually (like a low-interest mortgage for a home). Bad debt takes money out of your pocket forever (financing a vacation on a high-interest credit card).</p>
+            `,
+            cards: [
+                { f: "The Golden Rule of Credit Cards", b: "Always pay the full statement balance every month." },
+                { f: "Bad Debt", b: "Borrowing money at high interest for things that lose value (depreciate)." }
+            ],
+            quiz: [
+                { q: "If your credit card bill is ₹5,000 and the minimum due is ₹500, what should you pay?", opts: ["₹500 to save money", "₹5,000 to avoid compounding interest", "Nothing, wait for the next month"], ans: 1 }
+            ]
+        },
+        3: {
+            title: "Week 3: The Engine 📈",
+            desc: "Fixed Deposits, Mutual Funds, Stocks, and Diversification.",
+            theory: `
+                <p><strong>Risk vs. Reward:</strong><br> You cannot get high returns without taking risks. <br>- <strong>Fixed Deposits (FDs):</strong> Zero risk, low reward (~6%). Best for short-term.<br>- <strong>Direct Stocks:</strong> High risk, high reward. You can double your money or lose it all.<br>- <strong>Mutual Funds (Index Funds):</strong> Moderate risk. You own a tiny slice of hundreds of companies. Instant diversification.</p>
+                <p><strong>Diversification:</strong><br> Never put all your eggs in one basket. In the simulator, putting 100% of your money in stocks will lower your Health Score because you are dangerously over-exposed to market crashes.</p>
+            `,
+            cards: [
+                { f: "Diversification", b: "Spreading your money across different assets to lower risk." },
+                { f: "Index/Mutual Funds", b: "A basket of many stocks. Moderate risk, steady growth." }
+            ],
+            quiz: [
+                { q: "Why is putting all your money into a single Direct Stock dangerous?", opts: ["It lacks diversification and exposes you to extreme risk", "It is illegal", "It guarantees you will lose money"], ans: 0 }
+            ]
+        },
+        4: {
+            title: "Week 4: The Silent Thief 🏦",
+            desc: "Inflation and the power of Compound Interest.",
+            theory: `
+                <p><strong>Inflation (The Silent Thief):</strong><br> The cost of living goes up every year. If inflation is 5%, and your bank account only pays 3% interest, you are mathematically becoming poorer every single day you leave your money in cash. You <em>must</em> invest to outpace inflation.</p>
+                <p><strong>Compound Interest:</strong><br> The 8th wonder of the world. It is the interest you earn ON your interest. The earlier you start investing, the more time compounding has to multiply your wealth. Time in the market beats timing the market.</p>
+            `,
+            cards: [
+                { f: "Inflation", b: "The rate at which the cost of goods rises, eroding purchasing power." },
+                { f: "Compound Interest", b: "Earning interest on your interest. Requires TIME to work." }
+            ],
+            quiz: [
+                { q: "Why is hoarding all your money in physical cash under your mattress a bad idea?", opts: ["It might get stolen", "Inflation will slowly destroy its purchasing power", "The government will tax it"], ans: 1 }
+            ]
+        }
+    };
+
+    // --- STATE ---
+    let currentWeekUnlocked = 1;
+    let activeStudyWeek = 1;
+    let baseCapital = 10000;
+    
+    let simMonth = 1;
+    let simPortfolio = { cash: 0, fd: 0, mf: 0, stocks: 0 };
+
+    // --- NAVIGATION ---
+    function switchView(viewId) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('view-active'));
+        document.getElementById(viewId).classList.add('view-active');
+        
+        if (viewId === 'view-syllabus') renderSyllabus();
+        if (viewId === 'view-menu') {
+            document.getElementById('menu-capital').innerText = baseCapital.toLocaleString();
+            document.getElementById('menu-week').innerText = Math.min(currentWeekUnlocked, 4);
+            document.getElementById('xp-bar').style.width = `${((Math.min(currentWeekUnlocked, 4) - 1) / 3) * 100}%`;
+        }
+    }
+
+    // --- SYLLABUS LOGIC ---
+    function renderSyllabus() {
+        let grid = document.getElementById('syllabus-grid');
+        grid.innerHTML = '';
+        for (let i = 1; i <= 4; i++) {
+            let isLocked = i > currentWeekUnlocked;
+            let isCompleted = i < currentWeekUnlocked;
+            let status = isCompleted ? '✅ Passed' : (isLocked ? '🔒 Locked' : '📖 Start');
+            let classes = `week-card ${isLocked ? 'locked' : (isCompleted ? 'completed' : 'unlocked')}`;
+            
+            grid.innerHTML += `
+                <div class="${classes}" onclick="openLesson(${i})">
+                    <h3 class="week-title">${courseData[i].title} <span style="font-size:1rem; opacity:0.8;">${status}</span></h3>
+                    <p style="color: var(--text-muted); margin: 0; line-height: 1.5;">${courseData[i].desc}</p>
+                </div>
+            `;
+        }
+    }
+
+    function openLesson(week) {
+        if (week > currentWeekUnlocked) return;
+        activeStudyWeek = week;
+        
+        document.getElementById('lesson-title').innerText = courseData[week].title;
+        document.getElementById('lesson-content').innerHTML = courseData[week].theory;
+        
+        let cardsHtml = '';
+        courseData[week].cards.forEach(c => {
+            cardsHtml += `
+                <div class="flashcard" onclick="this.classList.toggle('is-flipped')">
+                    <div class="flashcard-inner">
+                        <div class="flashcard-front">${c.f}</div>
+                        <div class="flashcard-back">${c.b}</div>
+                    </div>
+                </div>
+            `;
+        });
+        document.getElementById('lesson-flashcards').innerHTML = cardsHtml;
+        
+        switchView('view-lesson');
+    }
+
+    // --- QUIZ LOGIC ---
+    function startQuiz() {
+        let qData = courseData[activeStudyWeek].quiz[0]; // Single question for brevity
+        document.getElementById('modal-title').innerHTML = `Week ${activeStudyWeek} Quiz`;
+        document.getElementById('modal-content').innerHTML = `<strong>${qData.q}</strong>`;
+        
+        let html = '';
+        qData.opts.forEach((opt, idx) => {
+            html += `<button class="quiz-btn" onclick="checkQuiz(${idx})">${opt}</button>`;
+        });
+        document.getElementById('modal-actions').innerHTML = html;
+        document.getElementById('quiz-modal').style.display = 'flex';
+    }
+
+    function checkQuiz(idx) {
+        let qData = courseData[activeStudyWeek].quiz[0];
+        
+        if (idx === qData.ans) {
+            document.getElementById('modal-title').innerHTML = "✅ Passed!";
+            document.getElementById('modal-content').innerHTML = "Excellent work. You have unlocked the next week and earned a <strong>+₹2,500 Capital Bonus</strong> for the Simulator!";
+            
+            if (activeStudyWeek === currentWeekUnlocked) {
+                currentWeekUnlocked++;
+                baseCapital += 2500;
+            }
+            
+            document.getElementById('modal-actions').innerHTML = `
+                <button class="btn btn-success" onclick="document.getElementById('quiz-modal').style.display='none'; switchView('view-menu');">Claim Bonus & Return to Menu</button>
+                <button class="btn btn-primary" onclick="document.getElementById('quiz-modal').style.display='none'; startSimulator();">Test it in the Simulator Now</button>
+            `;
+        } else {
+            document.getElementById('modal-title').innerHTML = "❌ Incorrect";
+            document.getElementById('modal-content').innerHTML = "Review the flashcards and try again.";
+            document.getElementById('modal-actions').innerHTML = `<button class="btn btn-outline" onclick="document.getElementById('quiz-modal').style.display='none'">Review Theory</button>`;
+        }
+    }
+
+    // --- SIMULATOR LOGIC ---
+    function startSimulator() {
+        simMonth = 1;
+        simPortfolio = { cash: baseCapital, fd: 0, mf: 0, stocks: 0 };
+        document.getElementById('log-container').innerHTML = `<li style="color: var(--success);">System Initialized with ₹${baseCapital.toLocaleString()} cash. Apply what you learned!</li>`;
+        
+        document.getElementById('in-income').value = 10000;
+        document.getElementById('in-rent').value = 3000;
+        document.getElementById('in-food').value = 2000;
+        document.getElementById('in-ent').value = 1500;
+        document.getElementById('in-save').value = 1000;
+        document.getElementById('in-fd').value = 0; document.getElementById('in-mf').value = 0; document.getElementById('in-stocks').value = 0;
+        
+        document.getElementById('btn-simulate').innerText = "Simulate Month ⏩";
+        document.getElementById('btn-simulate').disabled = false;
+        
+        updateUI();
+        switchView('view-simulator');
+    }
+
+    function syncInput(idBase) {
+        let slider = document.getElementById(`sl-${idBase}`);
+        let numInput = document.getElementById(`in-${idBase}`);
+        slider.addEventListener('input', () => { numInput.value = slider.value; updateUI(); });
+        numInput.addEventListener('input', () => { slider.value = numInput.value || 0; updateUI(); });
+    }
+    ['rent', 'food', 'ent', 'save'].forEach(syncInput);
+    ['in-income', 'in-fd', 'in-mf', 'in-stocks'].forEach(id => document.getElementById(id).addEventListener('input', updateUI));
+
+    function updateUI() {
+        let income = parseInt(document.getElementById('in-income').value) || 0;
+        let rent = parseInt(document.getElementById('in-rent').value) || 0;
+        let food = parseInt(document.getElementById('in-food').value) || 0;
+        let ent = parseInt(document.getElementById('in-ent').value) || 0;
+        let save = parseInt(document.getElementById('in-save').value) || 0;
+        let fdInv = parseInt(document.getElementById('in-fd').value) || 0;
+        let mfInv = parseInt(document.getElementById('in-mf').value) || 0;
+        let stockInv = parseInt(document.getElementById('in-stocks').value) || 0;
+
+        let available = income - (rent + food + ent + save);
+        let unallocated = available - (fdInv + mfInv + stockInv);
+
+        document.getElementById('val-avail').innerText = "₹" + available.toLocaleString();
+        document.getElementById('val-unallocated').innerText = unallocated.toLocaleString();
+        document.getElementById('val-unallocated').style.color = unallocated < 0 ? "var(--danger)" : "var(--text)";
+
+        // Health Score (Based on the 50/30/20 Rule)
+        let score = 40;
+        if (income > 0) {
+            if ((save / income) * 100 >= 20) score += 20;
+            if ((ent / income) * 100 > 30) score -= 15; 
+        }
+        if (simPortfolio.fd > 0 && simPortfolio.mf > 0) score += 15;
+        if (simPortfolio.stocks > (simPortfolio.fd + simPortfolio.mf) * 2) score -= 10;
+        if (available < 0) score -= 40;
+
+        let healthScore = Math.max(0, Math.min(100, score));
+        let hDisplay = document.getElementById('val-health');
+        hDisplay.innerText = healthScore + " / 100";
+        hDisplay.style.color = healthScore > 70 ? "var(--success)" : healthScore > 40 ? "var(--warning)" : "var(--danger)";
+
+        document.getElementById('val-networth').innerText = (simPortfolio.cash + simPortfolio.fd + simPortfolio.mf + simPortfolio.stocks).toLocaleString();
+        document.getElementById('port-cash').innerText = simPortfolio.cash.toLocaleString();
+        document.getElementById('port-fd').innerText = simPortfolio.fd.toLocaleString();
+        document.getElementById('port-mf').innerText = simPortfolio.mf.toLocaleString();
+        document.getElementById('port-stocks').innerText = simPortfolio.stocks.toLocaleString();
+    }
+
+    function executeMonth() {
+        let income = parseInt(document.getElementById('in-income').value) || 0;
+        let rent = parseInt(document.getElementById('in-rent').value) || 0;
+        let food = parseInt(document.getElementById('in-food').value) || 0;
+        let ent = parseInt(document.getElementById('in-ent').value) || 0;
+        let save = parseInt(document.getElementById('in-save').value) || 0;
+        let fdInv = parseInt(document.getElementById('in-fd').value) || 0;
+        let mfInv = parseInt(document.getElementById('in-mf').value) || 0;
+        let stockInv = parseInt(document.getElementById('in-stocks').value) || 0;
+
+        let available = income - (rent + food + ent + save);
+        let unallocated = available - (fdInv + mfInv + stockInv);
+
+        if (available < 0) return alert("Over budget! Cut expenses.");
+        if (unallocated < 0) return alert("Over allocated investments.");
+
+        simPortfolio.cash += (save + unallocated);
+        let fdReturn = (simPortfolio.fd + fdInv) * 0.005; simPortfolio.fd = Math.round(simPortfolio.fd + fdInv + fdReturn);
+        let mfReturn = (simPortfolio.mf + mfInv) * ((Math.random() * 0.03) - 0.01); simPortfolio.mf = Math.round(simPortfolio.mf + mfInv + mfReturn);
+        let stockReturn = (simPortfolio.stocks + stockInv) * ((Math.random() * 0.18) - 0.08); simPortfolio.stocks = Math.round(simPortfolio.stocks + stockInv + stockReturn);
+
+        let list = document.getElementById('log-container');
+        let li = document.createElement('li'); 
+        li.innerHTML = `Month ${simMonth}: MFs (${mfReturn>=0?'+':''}₹${Math.round(mfReturn)}), Stocks (${stockReturn>=0?'+':''}₹${Math.round(stockReturn)}).`;
+        list.insertBefore(li, list.firstChild);
+        if (list.children.length > 5) list.removeChild(list.lastChild);
+
+        simMonth++;
+        
+        if (simMonth > 12) {
+            document.getElementById('val-month').innerText = "12";
+            document.getElementById('btn-simulate').innerText = "Year Complete 🎉";
+            document.getElementById('btn-simulate').disabled = true;
+        } else {
+            document.getElementById('val-month').innerText = simMonth;
+        }
+        
+        document.getElementById('in-fd').value = 0; document.getElementById('in-mf').value = 0; document.getElementById('in-stocks').value = 0;
+        
+        updateUI();
+    }
+</script>
+</body>
+</html>
