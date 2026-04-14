@@ -3,491 +3,581 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FinSim: The 30-Day Masterclass</title>
+    <title>Logic Leap: The 3D FinTech Dojo (V3.3 Final)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
     <style>
-        :root {
-            --primary: #3b82f6; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
-            --text: #f8fafc; --text-muted: #94a3b8; --gold: #fbbf24; --bg-glass: rgba(30, 41, 59, 0.7);
-        }
+        body { margin: 0; overflow: hidden; background-color: #020617; font-family: 'Segoe UI', system-ui, sans-serif; color: white; }
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; }
         
-        body {
-            font-family: 'Segoe UI', system-ui, sans-serif;
-            background: linear-gradient(135deg, #0f172a, #1e1b4b, #0f172a);
-            background-size: 400% 400%; animation: gradientBG 15s ease infinite;
-            color: var(--text); margin: 0; padding: 20px; min-height: 100vh;
-        }
-        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
-
-        .container { max-width: 1100px; margin: 0 auto; }
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; padding: 30px; box-sizing: border-box; }
         
-        /* Glassmorphism */
-        .box { background: var(--bg-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 30px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
-
-        /* View Switching */
-        .view-section { display: none; }
-        .view-active { display: block; animation: fadeIn 0.4s ease-in; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-
-        h1 { border-bottom: 2px solid rgba(255,255,255,0.1); padding-bottom: 10px; font-weight: 800; background: linear-gradient(to right, #3b82f6, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-top: 0; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .box-panel { pointer-events: auto; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(59,130,246,0.4); border-radius: 16px; padding: 25px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); transition: all 0.4s ease; }
         
-        /* Buttons */
-        .btn { padding: 15px 25px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 12px; cursor: pointer; transition: all 0.2s; text-transform: uppercase; letter-spacing: 1px; width: 100%; display: block; margin-bottom: 15px; box-sizing: border-box; }
-        .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; box-shadow: 0 4px 15px rgba(37,99,235,0.4); }
-        .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: white; box-shadow: 0 4px 15px rgba(16,185,129,0.4); }
-        .btn-outline { background: transparent; border: 2px solid var(--text-muted); color: var(--text-muted); }
-        .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
-        .btn:active { transform: translateY(1px); }
-        .btn:disabled { filter: grayscale(100%); cursor: not-allowed; opacity: 0.5; }
+        h1, h2, h3 { margin: 0 0 10px 0; background: linear-gradient(to right, #3b82f6, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p { margin: 0; font-size: 1.1rem; color: #cbd5e1; line-height: 1.6; }
 
-        /* Roadmap UI */
-        .week-card { background: rgba(0,0,0,0.4); padding: 25px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s; position: relative; }
-        .week-card.locked { opacity: 0.5; cursor: not-allowed; }
-        .week-card.unlocked { cursor: pointer; border-color: var(--primary); background: rgba(59,130,246,0.1); }
-        .week-card.completed { border-color: var(--success); background: rgba(16,185,129,0.05); }
-        .week-title { font-size: 1.4rem; margin: 0 0 10px 0; display: flex; justify-content: space-between; color: white; }
-
-        /* Flashcards (3D Flip) */
-        .flashcard-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; perspective: 1000px; }
-        .flashcard { background-color: transparent; height: 150px; cursor: pointer; }
-        .flashcard-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
-        .flashcard.is-flipped .flashcard-inner { transform: rotateY(180deg); }
-        .flashcard-front, .flashcard-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; border: 2px solid var(--primary); }
-        .flashcard-front { background-color: rgba(59,130,246,0.1); color: var(--primary); font-size: 1.2rem; font-weight: bold; }
-        .flashcard-back { background-color: var(--primary); color: white; transform: rotateY(180deg); font-size: 1rem; }
-
-        /* Simulator UI */
-        .hud-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
-        .hud-box { text-align: center; }
-        .hud-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold; margin-bottom: 5px; }
-        .hud-value { font-size: 2rem; font-weight: bold; }
-        .slider-group { margin-bottom: 20px; }
-        .slider-header { display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 8px; }
-        .num-input { width: 90px; padding: 8px; background: rgba(0,0,0,0.3); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; font-weight: bold; font-size: 1rem; text-align: right; }
-        .input-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; }
-        input[type=range] { width: 100%; accent-color: var(--primary); cursor: pointer; }
-        .log-box { background: rgba(0,0,0,0.4); padding: 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        .btn { pointer-events: auto; padding: 15px 30px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 12px; cursor: pointer; transition: all 0.2s; color: white; background: linear-gradient(135deg, #2563eb, #1d4ed8); text-transform: uppercase; letter-spacing: 1px; }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.2); box-shadow: 0 5px 20px rgba(37,99,235,0.6); }
+        .btn-success { background: linear-gradient(135deg, #10b981, #059669); }
+        .btn-success:hover:not(:disabled) { box-shadow: 0 5px 20px rgba(16,185,129,0.6); }
+        .btn-danger { background: linear-gradient(135deg, #ef4444, #b91c1c); }
         
-        /* Modal */
-        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(8px); }
-        .modal { background: #1e293b; padding: 35px; border-radius: 16px; max-width: 600px; width: 90%; border: 1px solid var(--primary); }
-        .quiz-btn { width: 100%; padding: 15px; text-align: left; background: rgba(255,255,255,0.05); color: white; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; margin-bottom: 10px; cursor: pointer; font-size: 1rem; transition: background 0.2s; }
-        .quiz-btn:hover { background: rgba(59,130,246,0.2); border-color: var(--primary); }
+        /* Disabled State Styling */
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none !important; filter: grayscale(50%); box-shadow: none !important; }
+        
+        #hud-top { position: absolute; top: 30px; left: 30px; border-left: 5px solid #3b82f6; max-width: 400px; }
+        #progress-tracker { display: inline-block; background: rgba(16,185,129,0.2); color: #10b981; padding: 5px 15px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; border: 1px solid #10b981; }
+        
+        /* Scrolling Deep Dive Panel */
+        #detail-panel { position: absolute; top: 50%; right: -600px; transform: translateY(-50%); width: 500px; max-height: 85vh; overflow-y: auto; border-left: 5px solid #10b981; opacity: 0; }
+        #detail-panel.active { right: 30px; opacity: 1; }
+        #detail-panel::-webkit-scrollbar { width: 8px; }
+        #detail-panel::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+        #detail-panel::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        /* Simulator UI inside panel */
+        .sim-box { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin: 20px 0; }
+        .sim-slider { width: 100%; margin: 10px 0; accent-color: #10b981; }
+        .sim-val { font-weight: bold; color: #10b981; font-size: 1.2rem; }
+
+        /* Dynamic Quiz UI */
+        #ui-quiz { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9); width: 600px; opacity: 0; display: none; }
+        .quiz-option { padding: 15px; margin-top: 15px; background: rgba(255,255,255,0.05); border-radius: 8px; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; text-align: left; font-size: 1.1rem; line-height: 1.4; color: #e2e8f0; }
+        .quiz-option:hover { background: rgba(59,130,246,0.2); border-color: #3b82f6; }
+        .quiz-option.correct { background: rgba(16,185,129,0.2); border-color: #10b981; color: #10b981; }
+        .quiz-option.wrong { background: rgba(239,68,68,0.2); border-color: #ef4444; color: #ef4444; }
+
+        /* Masterclass Specifics */
+        #ui-masterclass { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; opacity: 0; flex-direction: column; justify-content: space-between; padding: 30px; box-sizing: border-box; }
+        #mc-top-panel { border-left: 5px solid #3b82f6; max-width: 600px; }
+        .mc-label { position: absolute; background: rgba(0,0,0,0.8); border: 1px solid white; color: white; padding: 5px 10px; border-radius: 6px; font-weight: bold; font-size: 0.9rem; pointer-events: none; transform: translate(-50%, -50%); display: none; z-index: 20; }
     </style>
 </head>
 <body>
 
-<div class="container">
+<div id="canvas-container"></div>
 
-    <div id="view-menu" class="view-section view-active" style="max-width: 550px; margin: 80px auto; text-align: center;">
-        <h1 style="font-size: 3rem; border: none; margin-bottom: 0;">FinSim Academy</h1>
-        <p style="color: var(--text-muted); font-size: 1.2rem; margin-bottom: 40px;">Read the theory. Flip the cards. Pass the quiz. Survive the simulator.</p>
-        
-        <div class="box" style="margin-bottom: 30px;">
-            <h3 style="margin-top: 0; color: var(--success);">Simulator Capital: ₹<span id="menu-capital">10,000</span></h3>
-            <div style="background: rgba(0,0,0,0.3); border-radius: 10px; height: 15px; margin-bottom: 10px; overflow: hidden;">
-                <div id="xp-bar" style="background: var(--gold); height: 100%; width: 0%; transition: width 0.5s;"></div>
-            </div>
-            <p style="color: var(--gold); font-size: 0.95rem; font-weight: bold; margin:0;">Bootcamp Progress: Week <span id="menu-week">1</span>/4</p>
-        </div>
+<div id="lbl-high" class="mc-label">HIGH</div>
+<div id="lbl-low" class="mc-label">LOW</div>
+<div id="lbl-open" class="mc-label" style="border-color:#ef4444; color:#ef4444;">OPEN</div>
+<div id="lbl-close" class="mc-label" style="border-color:#10b981; color:#10b981;">CLOSE</div>
 
-        <button class="btn btn-primary" onclick="switchView('view-syllabus')">📚 Enter Syllabus (Theory & Quizzes)</button>
-        <button class="btn btn-success" onclick="startSimulator()">🎮 Launch Live Simulator</button>
+<div class="ui-layer">
+    <div id="hud-top" class="box-panel">
+        <h1 style="font-size: 2rem;">The Logic Leap Dojo</h1>
+        <div id="progress-tracker">Pillars Mastered: 0 / 9</div>
+        <p>Click a holographic pedestal to fly in and study the core financial theory.</p>
     </div>
 
-    <div id="view-syllabus" class="view-section">
-        <button class="btn btn-outline" style="width: auto; padding: 10px 20px; margin-bottom: 20px;" onclick="switchView('view-menu')">← Back to Menu</button>
-        <h1 style="text-align: center;">📚 30-Day Masterclass</h1>
-        <p style="text-align: center; color: var(--text-muted); margin-bottom: 40px;">Passing weekend quizzes adds ₹2,500 to your Simulator Capital.</p>
-
-        <div class="grid-2" id="syllabus-grid">
-            </div>
+    <div id="detail-panel" class="box-panel">
+        <h2 id="dp-title">Theory Title</h2>
+        <div id="dp-content" style="margin-bottom: 25px; font-size: 1.05rem; color: #cbd5e1; line-height: 1.7;"></div>
+        <button class="btn btn-success" style="width: 100%;" onclick="masterCurrentConcept()">Acknowledge & Master</button>
     </div>
 
-    <div id="view-lesson" class="view-section" style="max-width: 800px; margin: 0 auto;">
-        <button class="btn btn-outline" style="width: auto; padding: 10px 20px; margin-bottom: 20px;" onclick="switchView('view-syllabus')">← Back to Syllabus</button>
-        
-        <div class="box">
-            <h1 id="lesson-title">Week Title</h1>
-            <div id="lesson-content" style="font-size: 1.1rem; line-height: 1.7; color: #cbd5e1; margin-bottom: 30px;"></div>
-            
-            <h3 style="color: var(--primary); border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">🧠 Memorize (Click to Flip)</h3>
-            <div class="flashcard-container" id="lesson-flashcards"></div>
+    <div id="ui-quiz" class="box-panel"></div>
 
-            <div style="margin-top: 40px;">
-                <button class="btn btn-primary" onclick="startQuiz()">📝 Take Weekend Quiz (Unlock Next Week)</button>
-            </div>
+    <div id="ui-masterclass">
+        <div id="mc-top-panel" class="box-panel">
+            <div style="display: inline-block; background: rgba(59,130,246,0.2); color: #3b82f6; padding: 5px 15px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; border: 1px solid #3b82f6;" id="step-indicator">Step 1 of 10</div>
+            <h2 id="nar-title">Loading...</h2>
+            <p id="nar-text">Loading...</p>
         </div>
-    </div>
-
-    <div id="view-simulator" class="view-section">
-        <h1>📈 Platform Dashboard</h1>
-        
-        <div class="hud-grid">
-            <div class="box hud-box"><div class="hud-label">Total Net Worth</div><div class="hud-value" style="color: var(--success);">₹<span id="val-networth">0</span></div></div>
-            <div class="box hud-box"><div class="hud-label">Health Score</div><div class="hud-value" id="val-health">50 / 100</div></div>
-            <div class="box hud-box"><div class="hud-label">Current Month</div><div class="hud-value"><span id="val-month">1</span> / 12</div></div>
+        <div style="pointer-events: auto; display: flex; gap: 15px; justify-content: center;">
+            <button class="btn" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);" id="btn-prev" onclick="changeStep(-1)" disabled>← Back</button>
+            <button class="btn" id="btn-next" onclick="changeStep(1)">Fly Next →</button>
         </div>
-
-        <div class="grid-2">
-            <div class="box">
-                <h3 style="margin-top: 0; color: var(--primary);">1. Monthly Income</h3>
-                <div class="input-wrapper" style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
-                    <strong>₹</strong> <input type="number" id="in-income" class="num-input" style="border-color: var(--primary);" value="10000" min="0" step="1000">
-                </div>
-
-                <h3 style="margin-top: 0;">2. Cost of Living</h3>
-                
-                <div class="slider-group">
-                    <div class="slider-header"><span>🏠 Rent</span> <div class="input-wrapper">₹ <input type="number" id="in-rent" class="num-input" value="3000" min="0"></div></div>
-                    <input type="range" id="sl-rent" min="0" max="20000" step="100" value="3000">
-                </div>
-                <div class="slider-group">
-                    <div class="slider-header"><span>🍔 Food</span> <div class="input-wrapper">₹ <input type="number" id="in-food" class="num-input" value="2000" min="0"></div></div>
-                    <input type="range" id="sl-food" min="0" max="15000" step="100" value="2000">
-                </div>
-                <div class="slider-group">
-                    <div class="slider-header"><span>🎮 Ent.</span> <div class="input-wrapper">₹ <input type="number" id="in-ent" class="num-input" value="1500" min="0"></div></div>
-                    <input type="range" id="sl-ent" min="0" max="15000" step="100" value="1500">
-                </div>
-                <div class="slider-group" style="background: rgba(16, 185, 129, 0.1); padding: 15px; border-radius: 12px; border: 1px solid rgba(16, 185, 129, 0.2);">
-                    <div class="slider-header" style="color: var(--success);"><span>🏦 Savings</span> <div class="input-wrapper"><span style="color:white">₹</span> <input type="number" id="in-save" class="num-input" value="1000" min="0"></div></div>
-                    <input type="range" id="sl-save" min="0" max="20000" step="100" value="1000">
-                </div>
-
-                <div style="margin-top: 20px; padding: 15px; border-radius: 8px; font-weight: bold; display: flex; justify-content: space-between; background: rgba(255,255,255,0.05);">
-                    <span>Avail. to Invest:</span> <span id="val-avail" style="color: var(--success); font-size: 1.2rem;">₹2500</span>
-                </div>
-            </div>
-
-            <div style="display: flex; flex-direction: column; gap: 30px;">
-                <div class="box">
-                    <h3 style="margin-top: 0; color: #a855f7;">3. Investment Portfolio</h3>
-                    
-                    <div class="input-row">
-                        <div><div style="font-weight: 500;">🔒 Fixed Deposit</div><div style="font-size: 0.8rem; color: var(--text-muted);">Safe, ~6% APY</div></div>
-                        <div class="input-wrapper"><strong>₹</strong> <input type="number" id="in-fd" class="num-input" value="0" min="0"></div>
-                    </div>
-                    <div class="input-row">
-                        <div><div style="font-weight: 500;">📊 Mutual Funds</div><div style="font-size: 0.8rem; color: var(--text-muted);">Mod Risk, Div.</div></div>
-                        <div class="input-wrapper"><strong>₹</strong> <input type="number" id="in-mf" class="num-input" value="0" min="0"></div>
-                    </div>
-                    <div class="input-row">
-                        <div><div style="font-weight: 500;">🚀 Direct Stocks</div><div style="font-size: 0.8rem; color: var(--text-muted);">High Volatility</div></div>
-                        <div class="input-wrapper"><strong>₹</strong> <input type="number" id="in-stocks" class="num-input" value="0" min="0"></div>
-                    </div>
-                    
-                    <div style="text-align: right; font-size: 0.95rem; font-weight: bold; margin-top: 15px;">Unallocated: ₹<span id="val-unallocated">2500</span></div>
-                </div>
-
-                <div class="box">
-                    <h3 style="margin-top: 0; margin-bottom: 15px;">💼 Holdings</h3>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 1rem;">
-                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">Cash:</span> <br><strong>₹<span id="port-cash" style="color:white">0</span></strong></div>
-                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">FDs:</span> <br><strong>₹<span id="port-fd" style="color:white">0</span></strong></div>
-                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">MFs:</span> <br><strong>₹<span id="port-mf" style="color:white">0</span></strong></div>
-                        <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;"><span style="color: var(--text-muted);">Stocks:</span> <br><strong>₹<span id="port-stocks" style="color:white">0</span></strong></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px; margin-top: 30px;">
-            <div class="log-box">
-                <h4 style="margin: 0 0 10px 0; color: var(--primary);">Terminal</h4>
-                <ul class="log-list" id="log-container"></ul>
-            </div>
-            <div>
-                <button class="btn btn-primary" id="btn-simulate" onclick="executeMonth()">Simulate Month ⏩</button>
-                <button class="btn btn-outline" onclick="switchView('view-menu')" style="margin-top: 10px;">Exit to Menu</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="overlay" id="quiz-modal">
-    <div class="modal">
-        <h2 id="modal-title" style="color: var(--primary); margin-top: 0;">Quiz</h2>
-        <div id="modal-content" style="font-size: 1.1rem; line-height: 1.6; margin-bottom: 20px; color: #cbd5e1;">Question</div>
-        <div id="modal-actions"></div>
     </div>
 </div>
 
 <script>
-    // --- DATABASE (The Books Summarized) ---
-    const courseData = {
-        1: {
-            title: "Week 1: Mindset & Defense 🛡️",
-            desc: "The 50/30/20 Rule, Emergency Funds, and Wealth vs Rich.",
-            theory: `
-                <p><strong>Wealth is what you don't see.</strong><br> Being <em>rich</em> means you have current income. Being <em>wealthy</em> means you have income you haven't spent yet. Wealth gives you options and flexibility.</p>
-                <p><strong>The 50/30/20 Rule (Automation):</strong><br> Don't rely on willpower. Automate your money into three buckets: 50% for Needs (Rent, Food), 30% for Wants (Fun), and 20% for Savings/Investing.</p>
-                <p><strong>The Emergency Fund:</strong><br> Before investing, you must stockpile 3 to 6 months of living expenses in a liquid bank account. Without this, a broken laptop or medical bill will force you to sell your investments at the worst possible time.</p>
-            `,
-            cards: [
-                { f: "Rich vs. Wealthy", b: "Rich = High Income.<br>Wealth = Unspent Assets." },
-                { f: "Emergency Fund", b: "3-6 months of expenses stored in cash for safety." }
-            ],
-            quiz: [
-                { q: "What is the primary purpose of an Emergency Fund?", opts: ["To buy the dip in the stock market", "To protect against sudden job loss or bills", "To avoid paying income tax"], ans: 1 }
-            ]
-        },
-        2: {
-            title: "Week 2: The Trap 💳",
-            desc: "Good debt vs Bad debt, and the Credit Card minimum payment trap.",
-            theory: `
-                <p><strong>The Minimum Payment Trap:</strong><br> Credit cards aren't inherently evil, but they are designed to trap you. If you only pay the "Minimum Due" on your statement, you are only paying the interest. The principal remains, and compound interest starts working <em>against</em> you at massive 30-40% rates.</p>
-                <p><strong>Good Debt vs Bad Debt:</strong><br> Good debt puts money in your pocket eventually (like a low-interest mortgage for a home). Bad debt takes money out of your pocket forever (financing a vacation on a high-interest credit card).</p>
-            `,
-            cards: [
-                { f: "The Golden Rule of Credit Cards", b: "Always pay the full statement balance every month." },
-                { f: "Bad Debt", b: "Borrowing money at high interest for things that lose value (depreciate)." }
-            ],
-            quiz: [
-                { q: "If your credit card bill is ₹5,000 and the minimum due is ₹500, what should you pay?", opts: ["₹500 to save money", "₹5,000 to avoid compounding interest", "Nothing, wait for the next month"], ans: 1 }
-            ]
-        },
-        3: {
-            title: "Week 3: The Engine 📈",
-            desc: "Fixed Deposits, Mutual Funds, Stocks, and Diversification.",
-            theory: `
-                <p><strong>Risk vs. Reward:</strong><br> You cannot get high returns without taking risks. <br>- <strong>Fixed Deposits (FDs):</strong> Zero risk, low reward (~6%). Best for short-term.<br>- <strong>Direct Stocks:</strong> High risk, high reward. You can double your money or lose it all.<br>- <strong>Mutual Funds (Index Funds):</strong> Moderate risk. You own a tiny slice of hundreds of companies. Instant diversification.</p>
-                <p><strong>Diversification:</strong><br> Never put all your eggs in one basket. In the simulator, putting 100% of your money in stocks will lower your Health Score because you are dangerously over-exposed to market crashes.</p>
-            `,
-            cards: [
-                { f: "Diversification", b: "Spreading your money across different assets to lower risk." },
-                { f: "Index/Mutual Funds", b: "A basket of many stocks. Moderate risk, steady growth." }
-            ],
-            quiz: [
-                { q: "Why is putting all your money into a single Direct Stock dangerous?", opts: ["It lacks diversification and exposes you to extreme risk", "It is illegal", "It guarantees you will lose money"], ans: 0 }
-            ]
-        },
-        4: {
-            title: "Week 4: The Silent Thief 🏦",
-            desc: "Inflation and the power of Compound Interest.",
-            theory: `
-                <p><strong>Inflation (The Silent Thief):</strong><br> The cost of living goes up every year. If inflation is 5%, and your bank account only pays 3% interest, you are mathematically becoming poorer every single day you leave your money in cash. You <em>must</em> invest to outpace inflation.</p>
-                <p><strong>Compound Interest:</strong><br> The 8th wonder of the world. It is the interest you earn ON your interest. The earlier you start investing, the more time compounding has to multiply your wealth. Time in the market beats timing the market.</p>
-            `,
-            cards: [
-                { f: "Inflation", b: "The rate at which the cost of goods rises, eroding purchasing power." },
-                { f: "Compound Interest", b: "Earning interest on your interest. Requires TIME to work." }
-            ],
-            quiz: [
-                { q: "Why is hoarding all your money in physical cash under your mattress a bad idea?", opts: ["It might get stolen", "Inflation will slowly destroy its purchasing power", "The government will tax it"], ans: 1 }
-            ]
-        }
-    };
+    let appMode = 'ACADEMY'; 
+    const chartOffsetX = 200; 
+    let isTransitioning = false; 
 
-    // --- STATE ---
-    let currentWeekUnlocked = 1;
-    let activeStudyWeek = 1;
-    let baseCapital = 10000;
-    
-    let simMonth = 1;
-    let simPortfolio = { cash: 0, fd: 0, mf: 0, stocks: 0 };
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020617, 0.004);
 
-    // --- NAVIGATION ---
-    function switchView(viewId) {
-        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('view-active'));
-        document.getElementById(viewId).classList.add('view-active');
-        
-        if (viewId === 'view-syllabus') renderSyllabus();
-        if (viewId === 'view-menu') {
-            document.getElementById('menu-capital').innerText = baseCapital.toLocaleString();
-            document.getElementById('menu-week').innerText = Math.min(currentWeekUnlocked, 4);
-            document.getElementById('xp-bar').style.width = `${((Math.min(currentWeekUnlocked, 4) - 1) / 3) * 100}%`;
-        }
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.05; controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(50, 100, 50); scene.add(dirLight);
+
+    const gridHelper = new THREE.GridHelper(800, 160, 0x333333, 0x111111);
+    gridHelper.position.set(100, -0.1, 0); scene.add(gridHelper);
+
+    // ==========================================
+    // GAMIFIED BACKGROUND: CYBERPUNK PARTICLES
+    // ==========================================
+    const particleCount = 1500;
+    const particleGeo = new THREE.BufferGeometry();
+    const particlePos = new Float32Array(particleCount * 3);
+    const particleColors = new Float32Array(particleCount * 3);
+
+    for(let i=0; i<particleCount; i++) {
+        particlePos[i*3] = (Math.random() - 0.2) * 500;     
+        particlePos[i*3+1] = (Math.random() - 0.5) * 100;   
+        particlePos[i*3+2] = (Math.random() - 0.5) * 300;   
+
+        let isBlue = Math.random() > 0.5;
+        particleColors[i*3] = isBlue ? 0.23 : 0.06; 
+        particleColors[i*3+1] = isBlue ? 0.51 : 0.72; 
+        particleColors[i*3+2] = isBlue ? 0.96 : 0.50; 
     }
 
-    // --- SYLLABUS LOGIC ---
-    function renderSyllabus() {
-        let grid = document.getElementById('syllabus-grid');
-        grid.innerHTML = '';
-        for (let i = 1; i <= 4; i++) {
-            let isLocked = i > currentWeekUnlocked;
-            let isCompleted = i < currentWeekUnlocked;
-            let status = isCompleted ? '✅ Passed' : (isLocked ? '🔒 Locked' : '📖 Start');
-            let classes = `week-card ${isLocked ? 'locked' : (isCompleted ? 'completed' : 'unlocked')}`;
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+    particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+    const particleMat = new THREE.PointsMaterial({ size: 0.6, vertexColors: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending });
+    const particleSystem = new THREE.Points(particleGeo, particleMat);
+    scene.add(particleSystem);
+
+
+    // ==========================================
+    // ZONE 1: THE UNIVERSITY CURRICULUM
+    // ==========================================
+    const academyData = [
+        { title: "1. The 50/30/20 Blueprint", type: "text", text: "This is the mathematical foundation of wealth. Calculate this based on your Net Income.\n\n• 50% Needs: Rent, groceries.\n• 30% Wants: Dining out, entertainment.\n• 20% Investing/Savings: Paying your future self.\n\nAutomate the 20% transfer the exact day your paycheck hits. If you wait to 'invest whatever is left', human psychology guarantees nothing will be left." },
+        { title: "2. Emergency Defense", type: "text", text: "The ultimate financial shield. You must store 3 to 6 months of mandatory living expenses in a highly liquid cash account.\n\nIf you lose your job during a recession, the stock market has likely also crashed. If you don't have an emergency fund, you are forced to sell your stocks at a -40% loss just to pay rent. Cash protects your investments." },
+        { title: "3. Inflation (The Thief)", type: "text", text: "The silent decay of wealth. Inflation is the rate at which the general level of prices for goods rises, eroding purchasing power.\n\nIf your bank pays you 1% interest, but inflation is running at 3%, your 'Real Yield' is -2%. Leaving money in a standard checking account guarantees mathematical shrinkage." },
+        { title: "4. Compound Interest", type: "sim_rule72", text: "" }, 
+        { title: "5. Diversification", type: "text", text: "The only free lunch in finance. \n\n• Unsystematic Risk: The risk that a specific company goes bankrupt. You can eliminate this by buying an Index Fund which holds 500 companies.\n• Systematic Risk: The risk that the entire global economy crashes. You cannot diversify away from this.\n\nDiversification kills Unsystematic Risk. Never bet your net worth on a single stock." },
+        { title: "6. Risk vs. Reward", type: "text", text: "Risk and Reward are permanently tethered. \n\nIf an asset offers a \"guaranteed 20% return\", it is a scam. High potential returns demand high volatility. If you cannot stomach seeing your portfolio drop 20% in a month without panicking, you should allocate more toward bonds than stocks." },
+        { title: "7. Bulls vs. Bears", type: "text", text: "Market sentiment defines the trend.\n\n• Bull Market: A period where asset prices rise continuously. Fueled by optimism.\n• Bear Market: A period where prices drop 20% or more. Fueled by fear.\n\nAmateurs buy at the top of Bull markets out of FOMO. Professionals build generational wealth by aggressively buying discounted assets during Bear markets." },
+        { title: "8. Order Mechanics", type: "text", text: "How you buy matters.\n\n• Market Order: \"Buy 10 shares right now at whatever the current price is.\" Dangerous in volatile markets due to Slippage.\n• Limit Order: \"Buy 10 shares ONLY if the price drops to exactly $150 or better.\"\n\nAlways use Limit Orders to protect yourself from algorithmic flash crashes." },
+        { title: "9. Market Liquidity", type: "text", text: "Liquidity is how fast you can convert an asset into physical cash without losing its market value.\n\n• High Liquidity: Large-cap stocks. You can sell $100,000 worth in 2 seconds at the exact market price.\n• Low Liquidity: Real Estate or Art. It might take 6 months to find a buyer, and you may have to drop the price by 10% to sell it quickly." }
+    ];
+
+    const pedestals = []; const holograms = []; let masteredCount = 0; let activePedestalId = null;
+    const pedMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 30 });
+    const ringMatBase = new THREE.MeshBasicMaterial({ color: 0x3b82f6 }); 
+    const ringMatDone = new THREE.MeshBasicMaterial({ color: 0x10b981 }); 
+
+    const radius = 25;
+
+    for(let i=0; i<9; i++) {
+        let angle = (i / 8) * Math.PI; 
+        let px = Math.cos(angle) * radius;
+        let pz = Math.sin(angle) * -radius + 10; 
+
+        const group = new THREE.Group(); group.position.set(px, 0, pz);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.5, 4, 16), pedMat); base.position.y = 2; group.add(base);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(2, 0.1, 8, 24), ringMatBase); ring.position.y = 4.1; ring.rotation.x = Math.PI / 2; group.add(ring);
+        const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 10, 8), new THREE.MeshBasicMaterial({visible: false}));
+        hitbox.position.y = 5; hitbox.userData = { id: i, mastered: false, ring: ring }; group.add(hitbox); pedestals.push(hitbox);
+
+        const holoGroup = new THREE.Group(); holoGroup.position.y = 7; buildHologram(i, holoGroup); group.add(holoGroup); holograms.push(holoGroup);
+        scene.add(group);
+    }
+
+    function buildHologram(id, group) {
+        const mat = new THREE.MeshPhongMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.8, shininess: 100 });
+        if(id === 0) { const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.8,3,0.8), new THREE.MeshBasicMaterial({color: 0x10b981})); b1.position.x = -1; const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.8,1.8,0.8), new THREE.MeshBasicMaterial({color: 0x3b82f6})); const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.8,1.2,0.8), new THREE.MeshBasicMaterial({color: 0xa855f7})); b3.position.x = 1; group.add(b1, b2, b3); } 
+        else if(id === 1) { const core = new THREE.Mesh(new THREE.BoxGeometry(1.5,1.5,1.5), new THREE.MeshBasicMaterial({color: 0x10b981})); const shield = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 16), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.3, wireframe: true})); group.add(core, shield); } 
+        else if(id === 2) { const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 16), new THREE.MeshBasicMaterial({color: 0xef4444})); sphere.userData = { type: 'shrink' }; group.add(sphere); } 
+        else if(id === 3) { 
+            const pyramid = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 4), new THREE.MeshPhongMaterial({ color: 0x3b82f6, shininess: 100 })); 
+            pyramid.userData = { isReactive: true };
+            group.add(pyramid); 
+        } 
+        else if(id === 4) { for(let j=0; j<4; j++) { let m = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.6,0.6), new THREE.MeshBasicMaterial({color: Math.random() * 0xffffff})); m.position.set(Math.cos(j*Math.PI/2)*1.5, 0, Math.sin(j*Math.PI/2)*1.5); group.add(m); } group.userData = { type: 'spin' }; } 
+        else if(id === 5) { const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-1,-1,0), new THREE.Vector3(-0.5,1,0), new THREE.Vector3(0,-1,0), new THREE.Vector3(0.5,2,0), new THREE.Vector3(1,-0.5,0)]), 20, 0.2, 8, false), new THREE.MeshBasicMaterial({color: 0xf59e0b})); group.add(line); } 
+        else if(id === 6) { const up = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.5, 4), new THREE.MeshBasicMaterial({color: 0x10b981})); up.position.set(-1,0.5,0); const down = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.5, 4), new THREE.MeshBasicMaterial({color: 0xef4444})); down.rotation.x = Math.PI; down.position.set(1,-0.5,0); group.add(up, down); } 
+        else if(id === 7) { const r1 = new THREE.Mesh(new THREE.TorusGeometry(1, 0.2, 8, 16), mat); const r2 = new THREE.Mesh(new THREE.TorusGeometry(1, 0.2, 8, 16), new THREE.MeshBasicMaterial({color: 0xef4444})); r2.rotation.y = Math.PI/2; group.add(r1, r2); group.userData = { type: 'spin' }; } 
+        else if(id === 8) { const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.2), new THREE.MeshBasicMaterial({color: 0x06b6d4, wireframe: true})); group.add(diamond); group.userData = { type: 'spin' }; }
+    }
+
+    const raycaster = new THREE.Raycaster(); const mouse = new THREE.Vector2(); 
+    const overviewPos = new THREE.Vector3(0, 25, 45); const overviewTarget = new THREE.Vector3(0, 5, 0);
+
+    window.addEventListener('click', (e) => {
+        if(appMode !== 'ACADEMY' || isTransitioning || activePedestalId !== null) return;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(pedestals);
+        if(intersects.length > 0) flyToPedestal(intersects[0].object.userData.id);
+    });
+
+    function flyToPedestal(id) {
+        if(isTransitioning) return;
+        isTransitioning = true; activePedestalId = id;
+        const pedPos = pedestals[id].parent.position;
+        const camPos = new THREE.Vector3(pedPos.x * 0.7, 10, pedPos.z * 0.7 + 10);
+        
+        new TWEEN.Tween(camera.position).to(camPos, 1500).easing(TWEEN.Easing.Cubic.InOut).start();
+        new TWEEN.Tween(controls.target).to({x: pedPos.x, y: 7, z: pedPos.z}, 1500).easing(TWEEN.Easing.Cubic.InOut).onComplete(() => {
+            isTransitioning = false;
+            document.getElementById('dp-title').innerText = academyData[id].title;
             
-            grid.innerHTML += `
-                <div class="${classes}" onclick="openLesson(${i})">
-                    <h3 class="week-title">${courseData[i].title} <span style="font-size:1rem; opacity:0.8;">${status}</span></h3>
-                    <p style="color: var(--text-muted); margin: 0; line-height: 1.5;">${courseData[i].desc}</p>
-                </div>
-            `;
-        }
-    }
-
-    function openLesson(week) {
-        if (week > currentWeekUnlocked) return;
-        activeStudyWeek = week;
-        
-        document.getElementById('lesson-title').innerText = courseData[week].title;
-        document.getElementById('lesson-content').innerHTML = courseData[week].theory;
-        
-        let cardsHtml = '';
-        courseData[week].cards.forEach(c => {
-            cardsHtml += `
-                <div class="flashcard" onclick="this.classList.toggle('is-flipped')">
-                    <div class="flashcard-inner">
-                        <div class="flashcard-front">${c.f}</div>
-                        <div class="flashcard-back">${c.b}</div>
-                    </div>
-                </div>
-            `;
-        });
-        document.getElementById('lesson-flashcards').innerHTML = cardsHtml;
-        
-        switchView('view-lesson');
-    }
-
-    // --- QUIZ LOGIC ---
-    function startQuiz() {
-        let qData = courseData[activeStudyWeek].quiz[0]; // Single question for brevity
-        document.getElementById('modal-title').innerHTML = `Week ${activeStudyWeek} Quiz`;
-        document.getElementById('modal-content').innerHTML = `<strong>${qData.q}</strong>`;
-        
-        let html = '';
-        qData.opts.forEach((opt, idx) => {
-            html += `<button class="quiz-btn" onclick="checkQuiz(${idx})">${opt}</button>`;
-        });
-        document.getElementById('modal-actions').innerHTML = html;
-        document.getElementById('quiz-modal').style.display = 'flex';
-    }
-
-    function checkQuiz(idx) {
-        let qData = courseData[activeStudyWeek].quiz[0];
-        
-        if (idx === qData.ans) {
-            document.getElementById('modal-title').innerHTML = "✅ Passed!";
-            document.getElementById('modal-content').innerHTML = "Excellent work. You have unlocked the next week and earned a <strong>+₹2,500 Capital Bonus</strong> for the Simulator!";
-            
-            if (activeStudyWeek === currentWeekUnlocked) {
-                currentWeekUnlocked++;
-                baseCapital += 2500;
+            const contentDiv = document.getElementById('dp-content');
+            if(academyData[id].type === 'sim_rule72') {
+                contentDiv.innerHTML = buildRule72UI();
+                initRule72Logic();
+            } else {
+                contentDiv.innerHTML = academyData[id].text.replace(/\n/g, '<br>');
             }
+
+            document.getElementById('detail-panel').classList.add('active');
+            document.getElementById('hud-top').style.opacity = '0.2';
+        }).start();
+    }
+
+    function buildRule72UI() {
+        return `
+            <p style="margin-bottom: 15px;">Albert Einstein called it the 8th wonder of the world. It is the process of earning interest on your principal, and then earning interest on that interest.</p>
+            <p style="margin-bottom: 20px; font-weight:bold; color:white;">The Rule of 72: To find out how many years it will take to double your money, divide 72 by the annual return rate.</p>
             
-            document.getElementById('modal-actions').innerHTML = `
-                <button class="btn btn-success" onclick="document.getElementById('quiz-modal').style.display='none'; switchView('view-menu');">Claim Bonus & Return to Menu</button>
-                <button class="btn btn-primary" onclick="document.getElementById('quiz-modal').style.display='none'; startSimulator();">Test it in the Simulator Now</button>
-            `;
+            <div class="sim-box">
+                <label style="color:white; display:block; margin-bottom:5px;">Annual Return Rate: <span class="sim-val" id="ui-rate-val">8%</span></label>
+                <input type="range" id="ui-rate" class="sim-slider" min="1" max="25" value="8" step="1">
+                
+                <div style="margin-top:20px; text-align:center;">
+                    <div style="font-size:1rem; color:#94a3b8;">Time to Double Your Money:</div>
+                    <div id="ui-years-val" style="font-size:2.5rem; font-weight:bold; color:#10b981; text-shadow: 0 0 15px rgba(16,185,129,0.5);">9.0 Years</div>
+                </div>
+            </div>
+            <p style="font-size:0.9rem; color:#64748b;">Notice the 3D Hologram reacting. As interest scales, mathematical growth becomes exponential.</p>
+        `;
+    }
+
+    function initRule72Logic() {
+        const slider = document.getElementById('ui-rate');
+        const rateVal = document.getElementById('ui-rate-val');
+        const yearsVal = document.getElementById('ui-years-val');
+        
+        slider.addEventListener('input', (e) => {
+            const r = parseFloat(e.target.value);
+            rateVal.innerText = `${r}%`;
+            yearsVal.innerText = `${(72 / r).toFixed(1)} Years`;
+            
+            const holoPyramid = holograms[3].children[0]; 
+            if(holoPyramid && holoPyramid.userData.isReactive) {
+                const targetScaleY = 1 + (r * 0.1); 
+                new TWEEN.Tween(holoPyramid.scale).to({ y: targetScaleY, x: 1 + (r*0.05), z: 1 + (r*0.05) }, 300).easing(TWEEN.Easing.Quadratic.Out).start();
+                
+                let targetColor = new THREE.Color(0x3b82f6); 
+                if(r > 10 && r <= 15) targetColor.setHex(0x10b981); 
+                if(r > 15) targetColor.setHex(0xf59e0b); 
+
+                new TWEEN.Tween(holoPyramid.material.color).to({ r: targetColor.r, g: targetColor.g, b: targetColor.b }, 300).start();
+            }
+        });
+    }
+
+    function masterCurrentConcept() {
+        if(activePedestalId === null || isTransitioning) return;
+        
+        let ped = pedestals[activePedestalId].userData;
+        if(!ped.mastered) { ped.mastered = true; ped.ring.material = ringMatDone; masteredCount++; document.getElementById('progress-tracker').innerText = `Pillars Mastered: ${masteredCount} / 9`; }
+
+        document.getElementById('detail-panel').classList.remove('active'); document.getElementById('hud-top').style.opacity = '1';
+        isTransitioning = true;
+        
+        new TWEEN.Tween(camera.position).to(overviewPos, 1500).easing(TWEEN.Easing.Cubic.InOut).start();
+        new TWEEN.Tween(controls.target).to(overviewTarget, 1500).easing(TWEEN.Easing.Cubic.InOut).onComplete(() => {
+            isTransitioning = false; activePedestalId = null;
+            if(masteredCount === 9) { 
+                setTimeout(() => {
+                    renderQuiz();
+                    document.getElementById('ui-quiz').style.display = 'block';
+                    setTimeout(() => document.getElementById('ui-quiz').style.opacity = '1', 50);
+                    document.getElementById('hud-top').style.opacity = '0';
+                }, 500);
+            }
+        }).start();
+    }
+
+    // ==========================================
+    // THE 10-QUESTION DYNAMIC QUIZ ENGINE
+    // ==========================================
+    const quizData = [
+        { q: "According to the Rule of 72, if an Index Fund returns an average of 10% per year, how long will it take to double your wealth?", options: ["10.5 years", "7.2 years", "14.4 years", "Impossible to calculate."], correct: 1, feedback: "72 divided by the return rate (10) equals 7.2 years." },
+        { q: "Why is placing a 'Market Order' dangerous during a highly volatile market crash?", options: ["The stock market might close before it executes.", "Slippage can occur, forcing you to pay a vastly different price than expected.", "Market Orders cost more in broker fees."], correct: 1, feedback: "Slippage occurs during high volatility. Always use Limit Orders." },
+        { q: "You invest all your money into a single Tech Startup. The CEO commits fraud and the stock goes to zero. What risk is this?", options: ["Systematic Risk", "Inflationary Risk", "Unsystematic Risk"], correct: 2, feedback: "Unsystematic risk is company-specific. Avoid it via Index Funds." },
+        { q: "Your checking account pays 1% APY. Inflation is 4%. What is your 'Real Yield'?", options: ["Positive 5%", "Negative 3%", "Positive 3%"], correct: 1, feedback: "Your purchasing power mathematically shrinks by -3% every year." },
+        { q: "Under the 50/30/20 rule, what percentage of your net income should be allocated to paying your future self (Investing/Savings)?", options: ["20%", "30%", "50%"], correct: 0, feedback: "20% should be automatically routed to investments or savings." },
+        { q: "Why is an Emergency Fund crucial before investing in the stock market?", options: ["To buy the dip during a bull market.", "To prevent forced liquidation of assets at a loss during a crisis.", "To increase your credit score."], correct: 1, feedback: "Cash shields your investments from being sold at a loss during emergencies." },
+        { q: "What does a high Sharpe Ratio indicate about an investment?", options: ["It has zero volatility.", "You are getting a good return for the amount of risk/volatility you are taking.", "The asset is guaranteed to double in 5 years."], correct: 1, feedback: "The Sharpe ratio measures risk-adjusted return." },
+        { q: "What defines a 'Bear Market'?", options: ["A period of economic expansion and rising prices.", "A 20% or more drop in asset prices, driven by fear.", "When the market trades completely sideways for a year."], correct: 1, feedback: "Bear markets are defined by significant price drops and negative sentiment." },
+        { q: "Which of the following assets is considered highly illiquid?", options: ["Large-cap stocks like Apple", "A checking account", "Real Estate"], correct: 2, feedback: "Real Estate can take months to sell, making it highly illiquid." },
+        { q: "What is the most powerful mathematical variable in the Compound Interest formula?", options: ["The initial principal amount", "Time (t)", "The specific broker you use"], correct: 1, feedback: "Because compound interest is exponential, Time is the most powerful factor." }
+    ];
+
+    let currentQ = 0; let quizScore = 0; let quizAnswered = false;
+
+    function renderQuiz() {
+        quizAnswered = false;
+        const quizContainer = document.getElementById('ui-quiz');
+        quizContainer.innerHTML = `
+            <div id="quiz-tracker" style="color: #3b82f6; font-weight: bold; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px;">Question ${currentQ + 1} of ${quizData.length}</div>
+            <h2 id="quiz-question" style="font-size: 1.6rem; margin-bottom: 20px;">${quizData[currentQ].q}</h2>
+            <div id="quiz-options"></div>
+            <div id="quiz-feedback" style="margin-top: 20px; font-weight: bold; font-size: 1.1rem; display: none;"></div>
+            <button id="btn-next-quiz" class="btn" style="width: 100%; margin-top: 20px; display: none;" onclick="nextQuizState()">Next Question →</button>
+        `;
+
+        const optsContainer = document.getElementById('quiz-options');
+        quizData[currentQ].options.forEach((opt, index) => {
+            let div = document.createElement('div');
+            div.className = 'quiz-option';
+            div.innerHTML = opt;
+            div.onclick = () => handleQuizAnswer(index, div);
+            optsContainer.appendChild(div);
+        });
+    }
+
+    function handleQuizAnswer(selectedIndex, element) {
+        if (quizAnswered) return;
+        quizAnswered = true;
+
+        const isCorrect = selectedIndex === quizData[currentQ].correct;
+        const feedbackEl = document.getElementById('quiz-feedback');
+        
+        if (isCorrect) {
+            element.classList.add('correct'); quizScore++;
+            feedbackEl.style.color = '#10b981'; feedbackEl.innerText = "✅ Correct. " + quizData[currentQ].feedback;
         } else {
-            document.getElementById('modal-title').innerHTML = "❌ Incorrect";
-            document.getElementById('modal-content').innerHTML = "Review the flashcards and try again.";
-            document.getElementById('modal-actions').innerHTML = `<button class="btn btn-outline" onclick="document.getElementById('quiz-modal').style.display='none'">Review Theory</button>`;
+            element.classList.add('wrong');
+            document.querySelectorAll('.quiz-option')[quizData[currentQ].correct].classList.add('correct');
+            feedbackEl.style.color = '#ef4444'; feedbackEl.innerText = "❌ Incorrect. " + quizData[currentQ].feedback;
         }
+
+        feedbackEl.style.display = 'block'; document.getElementById('btn-next-quiz').style.display = 'block';
+        if (currentQ === quizData.length - 1) document.getElementById('btn-next-quiz').innerText = "Submit Exam & Calculate Score";
     }
 
-    // --- SIMULATOR LOGIC ---
-    function startSimulator() {
-        simMonth = 1;
-        simPortfolio = { cash: baseCapital, fd: 0, mf: 0, stocks: 0 };
-        document.getElementById('log-container').innerHTML = `<li style="color: var(--success);">System Initialized with ₹${baseCapital.toLocaleString()} cash. Apply what you learned!</li>`;
-        
-        document.getElementById('in-income').value = 10000;
-        document.getElementById('in-rent').value = 3000;
-        document.getElementById('in-food').value = 2000;
-        document.getElementById('in-ent').value = 1500;
-        document.getElementById('in-save').value = 1000;
-        document.getElementById('in-fd').value = 0; document.getElementById('in-mf').value = 0; document.getElementById('in-stocks').value = 0;
-        
-        document.getElementById('btn-simulate').innerText = "Simulate Month ⏩";
-        document.getElementById('btn-simulate').disabled = false;
-        
-        updateUI();
-        switchView('view-simulator');
-    }
-
-    function syncInput(idBase) {
-        let slider = document.getElementById(`sl-${idBase}`);
-        let numInput = document.getElementById(`in-${idBase}`);
-        slider.addEventListener('input', () => { numInput.value = slider.value; updateUI(); });
-        numInput.addEventListener('input', () => { slider.value = numInput.value || 0; updateUI(); });
-    }
-    ['rent', 'food', 'ent', 'save'].forEach(syncInput);
-    ['in-income', 'in-fd', 'in-mf', 'in-stocks'].forEach(id => document.getElementById(id).addEventListener('input', updateUI));
-
-    function updateUI() {
-        let income = parseInt(document.getElementById('in-income').value) || 0;
-        let rent = parseInt(document.getElementById('in-rent').value) || 0;
-        let food = parseInt(document.getElementById('in-food').value) || 0;
-        let ent = parseInt(document.getElementById('in-ent').value) || 0;
-        let save = parseInt(document.getElementById('in-save').value) || 0;
-        let fdInv = parseInt(document.getElementById('in-fd').value) || 0;
-        let mfInv = parseInt(document.getElementById('in-mf').value) || 0;
-        let stockInv = parseInt(document.getElementById('in-stocks').value) || 0;
-
-        let available = income - (rent + food + ent + save);
-        let unallocated = available - (fdInv + mfInv + stockInv);
-
-        document.getElementById('val-avail').innerText = "₹" + available.toLocaleString();
-        document.getElementById('val-unallocated').innerText = unallocated.toLocaleString();
-        document.getElementById('val-unallocated').style.color = unallocated < 0 ? "var(--danger)" : "var(--text)";
-
-        // Health Score (Based on the 50/30/20 Rule)
-        let score = 40;
-        if (income > 0) {
-            if ((save / income) * 100 >= 20) score += 20;
-            if ((ent / income) * 100 > 30) score -= 15; 
-        }
-        if (simPortfolio.fd > 0 && simPortfolio.mf > 0) score += 15;
-        if (simPortfolio.stocks > (simPortfolio.fd + simPortfolio.mf) * 2) score -= 10;
-        if (available < 0) score -= 40;
-
-        let healthScore = Math.max(0, Math.min(100, score));
-        let hDisplay = document.getElementById('val-health');
-        hDisplay.innerText = healthScore + " / 100";
-        hDisplay.style.color = healthScore > 70 ? "var(--success)" : healthScore > 40 ? "var(--warning)" : "var(--danger)";
-
-        document.getElementById('val-networth').innerText = (simPortfolio.cash + simPortfolio.fd + simPortfolio.mf + simPortfolio.stocks).toLocaleString();
-        document.getElementById('port-cash').innerText = simPortfolio.cash.toLocaleString();
-        document.getElementById('port-fd').innerText = simPortfolio.fd.toLocaleString();
-        document.getElementById('port-mf').innerText = simPortfolio.mf.toLocaleString();
-        document.getElementById('port-stocks').innerText = simPortfolio.stocks.toLocaleString();
-    }
-
-    function executeMonth() {
-        let income = parseInt(document.getElementById('in-income').value) || 0;
-        let rent = parseInt(document.getElementById('in-rent').value) || 0;
-        let food = parseInt(document.getElementById('in-food').value) || 0;
-        let ent = parseInt(document.getElementById('in-ent').value) || 0;
-        let save = parseInt(document.getElementById('in-save').value) || 0;
-        let fdInv = parseInt(document.getElementById('in-fd').value) || 0;
-        let mfInv = parseInt(document.getElementById('in-mf').value) || 0;
-        let stockInv = parseInt(document.getElementById('in-stocks').value) || 0;
-
-        let available = income - (rent + food + ent + save);
-        let unallocated = available - (fdInv + mfInv + stockInv);
-
-        if (available < 0) return alert("Over budget! Cut expenses.");
-        if (unallocated < 0) return alert("Over allocated investments.");
-
-        simPortfolio.cash += (save + unallocated);
-        let fdReturn = (simPortfolio.fd + fdInv) * 0.005; simPortfolio.fd = Math.round(simPortfolio.fd + fdInv + fdReturn);
-        let mfReturn = (simPortfolio.mf + mfInv) * ((Math.random() * 0.03) - 0.01); simPortfolio.mf = Math.round(simPortfolio.mf + mfInv + mfReturn);
-        let stockReturn = (simPortfolio.stocks + stockInv) * ((Math.random() * 0.18) - 0.08); simPortfolio.stocks = Math.round(simPortfolio.stocks + stockInv + stockReturn);
-
-        let list = document.getElementById('log-container');
-        let li = document.createElement('li'); 
-        li.innerHTML = `Month ${simMonth}: MFs (${mfReturn>=0?'+':''}₹${Math.round(mfReturn)}), Stocks (${stockReturn>=0?'+':''}₹${Math.round(stockReturn)}).`;
-        list.insertBefore(li, list.firstChild);
-        if (list.children.length > 5) list.removeChild(list.lastChild);
-
-        simMonth++;
-        
-        if (simMonth > 12) {
-            document.getElementById('val-month').innerText = "12";
-            document.getElementById('btn-simulate').innerText = "Year Complete 🎉";
-            document.getElementById('btn-simulate').disabled = true;
+    function nextQuizState() {
+        currentQ++;
+        if (currentQ < quizData.length) { 
+            renderQuiz(); 
         } else {
-            document.getElementById('val-month').innerText = simMonth;
+            const passed = quizScore >= 7; 
+            const quizContainer = document.getElementById('ui-quiz');
+            if (passed) {
+                quizContainer.innerHTML = `<h2 style="color:#10b981; font-size:2.5rem;">Certification Passed!</h2><p style="font-size:1.2rem; margin-bottom:20px;">Score: ${quizScore}/${quizData.length}. You have proven your financial literacy.</p><button class="btn btn-success" style="width:100%;" onclick="startMasterclassTransition()">Unlock Trading Terminal →</button>`;
+            } else {
+                quizContainer.innerHTML = `<h2 style="color:#ef4444; font-size:2.5rem;">Certification Failed</h2><p style="font-size:1.2rem; margin-bottom:20px;">Score: ${quizScore}/${quizData.length}. You need at least 7/10 to unlock the terminal.</p><button class="btn btn-danger" style="width:100%;" onclick="resetQuiz()">Retake Exam</button>`;
+            }
+        }
+    }
+
+    function resetQuiz() { currentQ = 0; quizScore = 0; renderQuiz(); }
+
+
+    // ==========================================
+    // ZONE 2: THE TERMINAL MASTERCLASS (x: 200)
+    // ==========================================
+    const mcLessons = [
+        { title: "Candlestick Anatomy", text: "Welcome to the Terminal. The thick body shows Open/Close. Wicks show High/Low." },
+        { title: "The Uptrend", text: "The glowing blue tube connects 'higher lows'. Bulls are in control." },
+        { title: "Support & Resistance", text: "The purple glass ceiling is Resistance. The floor is Support." },
+        { title: "Volume Conviction", text: "Look below the floor. The massive blue pillar confirms the breakout." },
+        { title: "Moving Averages", text: "The yellow tube smooths out the jagged daily swings." },
+        { title: "Double Top", text: "The red 'M' is a reversal pattern. The buyers are exhausted." },
+        { title: "The Gap Down", text: "The red box highlights a 'Gap'. The trend is broken." },
+        { title: "Fibonacci Retracements", text: "The glowing golden planes predict hidden mathematical support levels." },
+        { title: "Order Book", text: "Green blocks (Buy Wall) and Red blocks (Sell Wall) expose supply and demand." },
+        { title: "Timeframe Inception", text: "Zooming INSIDE the final daily candle reveals the 4 smaller 'Hourly' candles." }
+    ];
+
+    const chartData = [
+        {o: 100, h: 110, l: 95, c: 108, v: 10}, {o: 108, h: 115, l: 105, c: 112, v: 12}, {o: 112, h: 114, l: 102, c: 105, v: 15}, {o: 105, h: 120, l: 104, c: 118, v: 20}, {o: 118, h: 125, l: 115, c: 122, v: 18}, {o: 122, h: 130, l: 118, c: 128, v: 22}, {o: 128, h: 132, l: 120, c: 125, v: 15}, {o: 125, h: 135, l: 124, c: 133, v: 19},
+        {o: 133, h: 140, l: 130, c: 138, v: 12}, {o: 138, h: 142, l: 135, c: 136, v: 10}, {o: 136, h: 140, l: 132, c: 134, v: 9}, {o: 134, h: 141, l: 133, c: 139, v: 11}, {o: 139, h: 143, l: 136, c: 137, v: 8}, {o: 137, h: 140, l: 134, c: 135, v: 10},
+        {o: 135, h: 155, l: 135, c: 152, v: 80}, 
+        {o: 152, h: 160, l: 150, c: 158, v: 30}, {o: 158, h: 165, l: 155, c: 164, v: 35}, {o: 164, h: 170, l: 160, c: 168, v: 40}, 
+        {o: 168, h: 169, l: 155, c: 156, v: 25}, {o: 156, h: 160, l: 150, c: 152, v: 20}, {o: 152, h: 158, l: 148, c: 155, v: 18},
+        {o: 155, h: 162, l: 154, c: 160, v: 22}, {o: 160, h: 167, l: 158, c: 165, v: 25}, {o: 165, h: 171, l: 162, c: 167, v: 30},
+        {o: 167, h: 168, l: 155, c: 158, v: 45}, {o: 158, h: 160, l: 145, c: 148, v: 50},
+        {o: 130, h: 135, l: 120, c: 125, v: 90},
+        {o: 125, h: 128, l: 115, c: 118, v: 40}, {o: 118, h: 120, l: 110, c: 112, v: 35}, {o: 112, h: 115, l: 100, c: 102, v: 30}
+    ];
+
+    const chartScaleY = 0.2; const chartSpacingX = 4;
+    const matBullChart = new THREE.MeshPhongMaterial({ color: 0x10b981, shininess: 80, transparent: true });
+    const matBearChart = new THREE.MeshPhongMaterial({ color: 0xef4444, shininess: 80, transparent: true });
+    const matWickChart = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true });
+    const matVolChart = new THREE.MeshPhongMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.6 });
+
+    const chartCandles = []; const chartVolumeBars = [];
+    let objTrendLine, objResPlane, objSupPlane, objMA, objDoubleTop, objGap, objFibo = new THREE.Group(), objDOM = new THREE.Group(), objMiniCandles = new THREE.Group();
+
+    chartData.forEach((d, i) => {
+        const x = chartOffsetX + (i * chartSpacingX);
+        const o = d.o*chartScaleY, c = d.c*chartScaleY, h = d.h*chartScaleY, l = d.l*chartScaleY;
+        
+        // BUG FIX: Clone the material for the FINAL candle so opacity changes don't affect the whole chart
+        let mat = c >= o ? matBullChart : matBearChart;
+        if(i === 29) mat = mat.clone(); 
+        
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2, Math.abs(c-o)||0.1, 2), mat); body.position.set(x, (o+c)/2, 0); group.add(body);
+        
+        let wickMat = matWickChart;
+        if(i === 29) wickMat = wickMat.clone();
+        
+        const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, h-l, 8), wickMat); wick.position.set(x, (h+l)/2, 0); group.add(wick);
+        const volH = (d.v/100)*15; const vol = new THREE.Mesh(new THREE.BoxGeometry(2, volH, 2), matVolChart); vol.position.set(x, -(volH/2)-0.1, 0); chartVolumeBars.push(vol); scene.add(vol);
+        chartCandles.push(group); scene.add(group);
+    });
+
+    objTrendLine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(chartOffsetX, chartData[0].l*chartScaleY-1, 0), new THREE.Vector3(chartOffsetX+7*chartSpacingX, chartData[7].l*chartScaleY-1, 0)]), 20, 0.3, 8, false), new THREE.MeshBasicMaterial({ color: 0x06b6d4 })); scene.add(objTrendLine);
+    objResPlane = new THREE.Mesh(new THREE.PlaneGeometry(35, 10), new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.3, side: THREE.DoubleSide })); objResPlane.rotation.x = Math.PI/2; objResPlane.position.set(chartOffsetX+10*chartSpacingX, 143*chartScaleY, 0); scene.add(objResPlane);
+    objSupPlane = objResPlane.clone(); objSupPlane.position.set(chartOffsetX+10*chartSpacingX, 130*chartScaleY, 0); scene.add(objSupPlane);
+    
+    let maPoints = []; for(let i=2; i<chartData.length; i++) maPoints.push(new THREE.Vector3(chartOffsetX+i*chartSpacingX, ((chartData[i].c+chartData[i-1].c+chartData[i-2].c)/3)*chartScaleY, 0));
+    objMA = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(maPoints), 64, 0.4, 8, false), new THREE.MeshBasicMaterial({ color: 0xfbbf24 })); scene.add(objMA);
+    
+    let mPts = [14,17,20,23,25].map(i => new THREE.Vector3(chartOffsetX+i*chartSpacingX, (i%2===0?chartData[i].l:chartData[i].h)*chartScaleY+(i%2!==0?1:0), 0));
+    objDoubleTop = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mPts), 64, 0.5, 8, false), new THREE.MeshBasicMaterial({ color: 0xef4444 })); scene.add(objDoubleTop);
+    
+    objGap = new THREE.Mesh(new THREE.BoxGeometry(chartSpacingX+2, (chartData[25].c-chartData[26].o)*chartScaleY, 4), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.4, wireframe: true })); objGap.position.set(chartOffsetX+25.5*chartSpacingX, (chartData[25].c*chartScaleY)-(((chartData[25].c-chartData[26].o)*chartScaleY)/2), 0); scene.add(objGap);
+
+    const fHigh = 168, fLow = 100, fRng = fHigh-fLow;
+    [0.236, 0.382, 0.5, 0.618].forEach(r => { let p = new THREE.Mesh(new THREE.PlaneGeometry(50, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.3, side: THREE.DoubleSide })); p.rotation.x = Math.PI/2; p.position.set(chartOffsetX+25*chartSpacingX, (fLow+(fRng*r))*chartScaleY, 0); objFibo.add(p); }); scene.add(objFibo);
+
+    const domX = chartOffsetX + 31*chartSpacingX;
+    [{y:98,w:10},{y:95,w:18},{y:90,w:25}].forEach(l => { let b = new THREE.Mesh(new THREE.BoxGeometry(l.w, 1, 2), new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.5 })); b.position.set(domX+(l.w/2), l.y*chartScaleY, 0); objDOM.add(b); });
+    [{y:105,w:8},{y:110,w:15},{y:115,w:30}].forEach(l => { let b = new THREE.Mesh(new THREE.BoxGeometry(l.w, 1, 2), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.5 })); b.position.set(domX+(l.w/2), l.y*chartScaleY, 0); objDOM.add(b); }); scene.add(objDOM);
+
+    const lDayX = chartOffsetX + 29*chartSpacingX;
+    [{o:112,h:115,l:108,c:109},{o:109,h:110,l:104,c:105},{o:105,h:107,l:101,c:102},{o:102,h:104,l:100,c:102}].forEach((d, i) => { const o = d.o*chartScaleY, c = d.c*chartScaleY, h = d.h*chartScaleY, l = d.l*chartScaleY; const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, Math.abs(c-o)||0.1, 0.5), c>=o?matBullChart:matBearChart).position.set(0, (o+c)/2, 0).parent); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, h-l, 8), matWickChart).position.set(0, (h+l)/2, 0).parent); g.position.set(lDayX, 0, (i*-1.5)+2.25); objMiniCandles.add(g); }); scene.add(objMiniCandles);
+
+    let currentStep = 0;
+    const cameraStates = [
+        { pos: new THREE.Vector3(chartOffsetX, 22, 10), target: new THREE.Vector3(chartOffsetX, 21, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+15, 25, 30), target: new THREE.Vector3(chartOffsetX+15, 23, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+40, 35, 30), target: new THREE.Vector3(chartOffsetX+40, 27, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+56, 5, 25), target: new THREE.Vector3(chartOffsetX+56, 15, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+60, 40, 50), target: new THREE.Vector3(chartOffsetX+60, 30, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+75, 35, 35), target: new THREE.Vector3(chartOffsetX+75, 30, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+102, 28, 15), target: new THREE.Vector3(chartOffsetX+102, 26, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+100, 35, 45), target: new THREE.Vector3(chartOffsetX+100, 25, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+120, 22, 20), target: new THREE.Vector3(chartOffsetX+116, 21, 0) }, 
+        { pos: new THREE.Vector3(chartOffsetX+114, 21, 8), target: new THREE.Vector3(chartOffsetX+116, 21, 0) } 
+    ];
+
+    // ==========================================
+    // THE FLIGHT DIRECTOR (Transitions)
+    // ==========================================
+    function startMasterclassTransition() {
+        appMode = 'TRANSITION';
+        document.getElementById('ui-quiz').style.opacity = '0';
+        setTimeout(() => document.getElementById('ui-quiz').style.display = 'none', 500);
+
+        new TWEEN.Tween(camera.position).to(cameraStates[0].pos, 4000).easing(TWEEN.Easing.Cubic.InOut).start();
+        new TWEEN.Tween(controls.target).to(cameraStates[0].target, 4000).easing(TWEEN.Easing.Cubic.InOut)
+            .onComplete(() => {
+                appMode = 'MASTERCLASS';
+                let mcUI = document.getElementById('ui-masterclass');
+                mcUI.style.display = 'flex';
+                setTimeout(() => mcUI.style.opacity = '1', 50);
+                
+                document.getElementById('nar-title').innerText = mcLessons[0].title;
+                document.getElementById('nar-text').innerText = mcLessons[0].text;
+                updateMasterclassVisibility();
+            }).start();
+    }
+
+    function updateMasterclassVisibility() {
+        if(appMode !== 'MASTERCLASS') return;
+        objTrendLine.visible = currentStep >= 1;
+        objResPlane.visible = currentStep >= 2; objSupPlane.visible = currentStep >= 2;
+        chartVolumeBars.forEach(v => v.visible = currentStep >= 3);
+        if(currentStep === 3) chartVolumeBars[14].material.color.setHex(0x22d3ee); else chartVolumeBars.forEach(v => v.material.color.setHex(0x3b82f6));
+        objMA.visible = currentStep >= 4; objDoubleTop.visible = currentStep >= 5; objGap.visible = currentStep >= 6; objFibo.visible = currentStep === 7; objDOM.visible = currentStep === 8; objMiniCandles.visible = currentStep === 9;
+        
+        if (currentStep === 9) chartCandles[29].children.forEach(c => { c.material.transparent = true; c.material.opacity = 0.15; });
+        else chartCandles[29].children.forEach(c => { c.material.transparent = false; c.material.opacity = 1; }); // FIXED: Reset to non-transparent if moving back
+
+        ['lbl-high', 'lbl-low', 'lbl-open', 'lbl-close'].forEach(id => document.getElementById(id).style.display = currentStep === 0 ? 'block' : 'none');
+    }
+
+    function changeStep(dir) {
+        if (isTransitioning) return; 
+        if (currentStep + dir >= 0 && currentStep + dir < mcLessons.length) {
+            isTransitioning = true;
+            currentStep += dir;
+            
+            document.getElementById('step-indicator').innerText = `Step ${currentStep + 1} of ${mcLessons.length}`;
+            document.getElementById('nar-title').innerText = mcLessons[currentStep].title;
+            document.getElementById('nar-text').innerText = mcLessons[currentStep].text;
+            
+            updateMasterclassVisibility();
+            
+            document.getElementById('btn-prev').disabled = true; 
+            document.getElementById('btn-next').disabled = true;
+            
+            new TWEEN.Tween(camera.position).to(cameraStates[currentStep].pos, 2500).easing(TWEEN.Easing.Cubic.InOut).start();
+            new TWEEN.Tween(controls.target).to(cameraStates[currentStep].target, 2500).easing(TWEEN.Easing.Cubic.InOut).onComplete(() => {
+                isTransitioning = false; 
+                
+                document.getElementById('btn-prev').disabled = currentStep === 0;
+                let nextBtn = document.getElementById('btn-next');
+                nextBtn.disabled = false;
+                
+                if(currentStep === mcLessons.length - 1) {
+                    nextBtn.innerText = "Complete ✅"; nextBtn.classList.add('btn-success');
+                    nextBtn.onclick = () => alert("Logic Leap MVP Complete! Ready for API backend.");
+                } else {
+                    nextBtn.innerText = "Fly Next →"; nextBtn.classList.remove('btn-success');
+                    nextBtn.onclick = () => changeStep(1);
+                }
+            }).start();
+        }
+    }
+
+    function updateMasterclassLabels() {
+        if(appMode !== 'MASTERCLASS' || currentStep !== 0) return;
+        const d = chartData[0];
+        [{ id: 'lbl-high', vec: new THREE.Vector3(chartOffsetX, d.h*chartScaleY+1, 0) }, { id: 'lbl-low', vec: new THREE.Vector3(chartOffsetX, d.l*chartScaleY-1, 0) }, { id: 'lbl-open', vec: new THREE.Vector3(chartOffsetX+2, d.o*chartScaleY, 0) }, { id: 'lbl-close', vec: new THREE.Vector3(chartOffsetX+2, d.c*chartScaleY, 0) }].forEach(p => {
+            p.vec.project(camera);
+            document.getElementById(p.id).style.left = `${(p.vec.x*.5+.5)*window.innerWidth}px`;
+            document.getElementById(p.id).style.top = `${(p.vec.y*-.5+.5)*window.innerHeight}px`;
+        });
+    }
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+    function animate(time) {
+        requestAnimationFrame(animate);
+        TWEEN.update(time);
+        controls.update();
+
+        if(appMode === 'ACADEMY') {
+            const t = time * 0.002;
+            holograms.forEach((g) => {
+                g.position.y = 7 + Math.sin(t + g.id) * 0.5;
+                if(g.userData.type === 'spin') g.rotation.y += 0.02;
+                if(g.userData.type === 'shrink') g.scale.setScalar(Math.max(0.5, Math.abs(Math.sin(t*0.5))));
+            });
         }
         
-        document.getElementById('in-fd').value = 0; document.getElementById('in-mf').value = 0; document.getElementById('in-stocks').value = 0;
-        
-        updateUI();
+        const positions = particleSystem.geometry.attributes.position.array;
+        for(let i=1; i<particleCount*3; i+=3) {
+            positions[i] += 0.05; 
+            if(positions[i] > 100) positions[i] = -50; 
+        }
+        particleSystem.geometry.attributes.position.needsUpdate = true;
+        particleSystem.rotation.y -= 0.0002; 
+
+        if(appMode === 'MASTERCLASS') updateMasterclassLabels();
+        renderer.render(scene, camera);
     }
+
+    camera.position.copy(overviewPos);
+    controls.target.copy(overviewTarget);
+    updateMasterclassVisibility();
+    animate();
 </script>
 </body>
 </html>
